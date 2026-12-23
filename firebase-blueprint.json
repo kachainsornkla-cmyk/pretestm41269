@@ -1,0 +1,324 @@
+{
+  "entities": {
+    "Exam": {
+      "title": "Exam",
+      "description": "An exam room configuration created by a teacher that wraps a Google Form URL with anti-cheating policies.",
+      "type": "object",
+      "properties": {
+        "examCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 20,
+          "pattern": "^[A-Z0-9_-]+$",
+          "description": "Unique uppercase exam room code used as document ID."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Title of the exam."
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 100,
+          "description": "Subject or course name."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500,
+          "description": "Exam instructions shown to students before starting."
+        },
+        "formUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000,
+          "description": "Normalized Google Form embed URL or __DEMO_FORM__."
+        },
+        "teacherId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "description": "Firebase Auth UID of the teacher who owns this exam."
+        },
+        "teacherName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Display name of the teacher."
+        },
+        "durationMinutes": {
+          "type": "number",
+          "description": "Exam duration limit in minutes (1 to 360)."
+        },
+        "maxViolations": {
+          "type": "number",
+          "description": "Maximum allowed violations before automatic exam screen lock (1 to 20)."
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Whether students are currently allowed to enter and take this exam."
+        },
+        "requireFullscreen": {
+          "type": "boolean",
+          "description": "Enforce fullscreen mode and lock screen if exited."
+        },
+        "detectTabSwitch": {
+          "type": "boolean",
+          "description": "Monitor tab switches and window focus loss."
+        },
+        "detectScreenshot": {
+          "type": "boolean",
+          "description": "Detect screenshot shortcuts and trigger privacy curtain."
+        },
+        "blockShortcuts": {
+          "type": "boolean",
+          "description": "Block right-click, copy/paste, print, and developer tools shortcuts."
+        },
+        "showWatermark": {
+          "type": "boolean",
+          "description": "Overlay subtle student identity watermark across the exam viewport."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the exam was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the exam was last updated."
+        }
+      },
+      "required": [
+        "examCode",
+        "title",
+        "subject",
+        "description",
+        "formUrl",
+        "teacherId",
+        "teacherName",
+        "durationMinutes",
+        "maxViolations",
+        "isActive",
+        "requireFullscreen",
+        "detectTabSwitch",
+        "detectScreenshot",
+        "blockShortcuts",
+        "showWatermark",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ExamSession": {
+      "title": "ExamSession",
+      "description": "A student's active or completed exam session within an exam room, tracking status and aggregate violation counters.",
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "description": "Document ID matching the student's Firebase Auth UID."
+        },
+        "examCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 20,
+          "pattern": "^[A-Z0-9_-]+$",
+          "description": "Parent exam room code."
+        },
+        "teacherId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "description": "Teacher UID matching the parent exam's teacherId."
+        },
+        "studentUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "description": "Firebase Auth UID of the student."
+        },
+        "studentName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Full name entered by the student."
+        },
+        "studentCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Student ID number."
+        },
+        "classroom": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 40,
+          "description": "Student classroom or section."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["in_progress", "locked", "submitted", "terminated"],
+          "description": "Current proctoring status of the student's exam session."
+        },
+        "violationCount": {
+          "type": "number",
+          "description": "Total number of anti-cheat violations logged."
+        },
+        "tabSwitchCount": {
+          "type": "number",
+          "description": "Number of tab switch or window focus loss events."
+        },
+        "fullscreenExitCount": {
+          "type": "number",
+          "description": "Number of fullscreen exit events."
+        },
+        "screenshotAttemptCount": {
+          "type": "number",
+          "description": "Number of screenshot shortcut attempts."
+        },
+        "shortcutAttemptCount": {
+          "type": "number",
+          "description": "Number of blocked shortcut or DevTools attempts."
+        },
+        "totalAwaySeconds": {
+          "type": "number",
+          "description": "Total cumulative seconds spent outside the exam window."
+        },
+        "startedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the student started the exam."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last session update."
+        },
+        "endedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Optional server timestamp set when status becomes submitted or terminated."
+        }
+      },
+      "required": [
+        "sessionId",
+        "examCode",
+        "teacherId",
+        "studentUid",
+        "studentName",
+        "studentCode",
+        "classroom",
+        "status",
+        "violationCount",
+        "tabSwitchCount",
+        "fullscreenExitCount",
+        "screenshotAttemptCount",
+        "shortcutAttemptCount",
+        "totalAwaySeconds",
+        "startedAt",
+        "updatedAt"
+      ]
+    },
+    "ViolationEvent": {
+      "title": "ViolationEvent",
+      "description": "Immutable audit log entry for a single anti-cheat violation event during a student's exam session.",
+      "type": "object",
+      "properties": {
+        "violationId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "description": "Document ID of the violation event."
+        },
+        "examCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 20,
+          "pattern": "^[A-Z0-9_-]+$",
+          "description": "Parent exam room code."
+        },
+        "sessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "description": "Parent session document ID."
+        },
+        "studentUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "description": "UID of the student whose session triggered the violation."
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "TAB_SWITCH",
+            "WINDOW_BLUR",
+            "EXIT_FULLSCREEN",
+            "SCREENSHOT_ATTEMPT",
+            "DEVTOOLS_DETECTED",
+            "SHORTCUT_BLOCKED",
+            "WINDOW_RESIZE"
+          ],
+          "description": "Classification of the anti-cheat violation."
+        },
+        "detail": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300,
+          "description": "Human-readable description of the violation event."
+        },
+        "awaySeconds": {
+          "type": "number",
+          "description": "Duration in seconds the student was away from the exam screen."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the violation was recorded."
+        }
+      },
+      "required": [
+        "violationId",
+        "examCode",
+        "sessionId",
+        "studentUid",
+        "type",
+        "detail",
+        "awaySeconds",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/exams/{examCode}": {
+      "schema": {
+        "$ref": "#/entities/Exam"
+      },
+      "description": "Exam rooms created by teachers. Document ID is the uppercase examCode."
+    },
+    "/exams/{examCode}/sessions/{sessionId}": {
+      "schema": {
+        "$ref": "#/entities/ExamSession"
+      },
+      "description": "Student exam sessions for a given exam room. Document ID equals studentUid."
+    },
+    "/exams/{examCode}/sessions/{sessionId}/violations/{violationId}": {
+      "schema": {
+        "$ref": "#/entities/ViolationEvent"
+      },
+      "description": "Append-only anti-cheat violation audit events for a student's exam session."
+    }
+  }
+}

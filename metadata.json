@@ -1,0 +1,8 @@
+{
+  "name": "ExamLock — ระบบห้องสอบปลอดภัยครอบ Google Form",
+  "description": "เว็บไซต์ครอบ Google Form สำหรับจัดสอบออนไลน์แบบเต็มหน้าจอ พร้อมระบบป้องกันการโกง ตรวจจับการสลับแท็บ ออกจากเต็มหน้าจอ จับภาพหน้าจอ และแดชบอร์ดคุมสอบแบบเรียลไทม์",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

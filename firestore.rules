@@ -1,0 +1,424 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidExamCode(code) {
+      return code is string && code.size() >= 4 && code.size() <= 20 && code.matches('^[A-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isExamTeacher(examCode) {
+      return exists(/databases/$(database)/documents/exams/$(examCode))
+        && get(/databases/$(database)/documents/exams/$(examCode)).data.teacherId == request.auth.uid;
+    }
+
+    function isParentExamActiveAndMatchingTeacher(examCode, teacherId) {
+      return exists(/databases/$(database)/documents/exams/$(examCode))
+        && get(/databases/$(database)/documents/exams/$(examCode)).data.isActive == true
+        && get(/databases/$(database)/documents/exams/$(examCode)).data.teacherId == teacherId;
+    }
+
+    function sessionExistsAndOpen(examCode, sessionId) {
+      return exists(/databases/$(database)/documents/exams/$(examCode)/sessions/$(sessionId))
+        && get(/databases/$(database)/documents/exams/$(examCode)/sessions/$(sessionId)).data.status in ['in_progress', 'locked'];
+    }
+
+    // Validation Blueprint: Exam
+    function isValidExam(data) {
+      return data.keys().hasAll([
+          'examCode',
+          'title',
+          'subject',
+          'description',
+          'formUrl',
+          'teacherId',
+          'teacherName',
+          'durationMinutes',
+          'maxViolations',
+          'isActive',
+          'requireFullscreen',
+          'detectTabSwitch',
+          'detectScreenshot',
+          'blockShortcuts',
+          'showWatermark',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'examCode',
+          'title',
+          'subject',
+          'description',
+          'formUrl',
+          'teacherId',
+          'teacherName',
+          'durationMinutes',
+          'maxViolations',
+          'isActive',
+          'requireFullscreen',
+          'detectTabSwitch',
+          'detectScreenshot',
+          'blockShortcuts',
+          'showWatermark',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidExamCode(data.examCode)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.subject is string && data.subject.size() <= 100
+        && data.description is string && data.description.size() <= 500
+        && data.formUrl is string && data.formUrl.size() >= 1 && data.formUrl.size() <= 1000
+        && (data.formUrl == '__DEMO_FORM__' || data.formUrl.matches('^https://.*'))
+        && isValidId(data.teacherId)
+        && data.teacherName is string && data.teacherName.size() >= 1 && data.teacherName.size() <= 120
+        && data.durationMinutes is number && data.durationMinutes >= 1 && data.durationMinutes <= 360
+        && data.maxViolations is number && data.maxViolations >= 1 && data.maxViolations <= 20
+        && data.isActive is bool
+        && data.requireFullscreen is bool
+        && data.detectTabSwitch is bool
+        && data.detectScreenshot is bool
+        && data.blockShortcuts is bool
+        && data.showWatermark is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: ExamSession
+    function isValidSession(data) {
+      return data.keys().hasAll([
+          'sessionId',
+          'examCode',
+          'teacherId',
+          'studentUid',
+          'studentName',
+          'studentCode',
+          'classroom',
+          'status',
+          'violationCount',
+          'tabSwitchCount',
+          'fullscreenExitCount',
+          'screenshotAttemptCount',
+          'shortcutAttemptCount',
+          'totalAwaySeconds',
+          'startedAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'sessionId',
+          'examCode',
+          'teacherId',
+          'studentUid',
+          'studentName',
+          'studentCode',
+          'classroom',
+          'status',
+          'violationCount',
+          'tabSwitchCount',
+          'fullscreenExitCount',
+          'screenshotAttemptCount',
+          'shortcutAttemptCount',
+          'totalAwaySeconds',
+          'startedAt',
+          'updatedAt',
+          'endedAt'
+        ])
+        && isValidId(data.sessionId)
+        && isValidExamCode(data.examCode)
+        && isValidId(data.teacherId)
+        && isValidId(data.studentUid)
+        && data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 120
+        && data.studentCode is string && data.studentCode.size() >= 1 && data.studentCode.size() <= 40
+        && data.classroom is string && data.classroom.size() <= 40
+        && data.status is string && data.status in ['in_progress', 'locked', 'submitted', 'terminated']
+        && data.violationCount is number && data.violationCount >= 0 && data.violationCount <= 1000
+        && data.tabSwitchCount is number && data.tabSwitchCount >= 0 && data.tabSwitchCount <= 1000
+        && data.fullscreenExitCount is number && data.fullscreenExitCount >= 0 && data.fullscreenExitCount <= 1000
+        && data.screenshotAttemptCount is number && data.screenshotAttemptCount >= 0 && data.screenshotAttemptCount <= 1000
+        && data.shortcutAttemptCount is number && data.shortcutAttemptCount >= 0 && data.shortcutAttemptCount <= 1000
+        && data.totalAwaySeconds is number && data.totalAwaySeconds >= 0 && data.totalAwaySeconds <= 86400
+        && data.startedAt is timestamp
+        && data.updatedAt is timestamp
+        && (!('endedAt' in data) || data.endedAt is timestamp);
+    }
+
+    // Validation Blueprint: ViolationEvent
+    function isValidViolation(data) {
+      return data.keys().hasAll([
+          'violationId',
+          'examCode',
+          'sessionId',
+          'studentUid',
+          'type',
+          'detail',
+          'awaySeconds',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'violationId',
+          'examCode',
+          'sessionId',
+          'studentUid',
+          'type',
+          'detail',
+          'awaySeconds',
+          'createdAt'
+        ])
+        && isValidId(data.violationId)
+        && isValidExamCode(data.examCode)
+        && isValidId(data.sessionId)
+        && isValidId(data.studentUid)
+        && data.type is string && data.type in [
+          'TAB_SWITCH',
+          'WINDOW_BLUR',
+          'EXIT_FULLSCREEN',
+          'SCREENSHOT_ATTEMPT',
+          'DEVTOOLS_DETECTED',
+          'SHORTCUT_BLOCKED',
+          'WINDOW_RESIZE'
+        ]
+        && data.detail is string && data.detail.size() >= 1 && data.detail.size() <= 300
+        && data.awaySeconds is number && data.awaySeconds >= 0 && data.awaySeconds <= 86400
+        && data.createdAt is timestamp;
+    }
+
+    // Collection: /exams/{examCode}
+    match /exams/{examCode} {
+      // Signed-in users who know the exact examCode can fetch the exam config (no PII stored here).
+      allow get: if isSignedIn() && isValidExamCode(examCode);
+
+      // Teachers can list only their own exams (enforced via resource.data).
+      allow list: if isSignedIn() && resource.data.teacherId == request.auth.uid;
+
+      allow create: if isVerified()
+        && isValidExamCode(examCode)
+        && isValidExam(incoming())
+        && incoming().examCode == examCode
+        && incoming().teacherId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isValidExamCode(examCode)
+        && isValidExam(incoming())
+        && existing().teacherId == request.auth.uid
+        && incoming().examCode == existing().examCode
+        && incoming().teacherId == existing().teacherId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Toggle Active Status
+          incoming().diff(existing()).affectedKeys().hasOnly(['isActive', 'updatedAt'])
+          ||
+          // Action 2: Edit Exam Configuration
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title',
+            'subject',
+            'description',
+            'formUrl',
+            'teacherName',
+            'durationMinutes',
+            'maxViolations',
+            'isActive',
+            'requireFullscreen',
+            'detectTabSwitch',
+            'detectScreenshot',
+            'blockShortcuts',
+            'showWatermark',
+            'updatedAt'
+          ])
+        );
+
+      allow delete: if isVerified()
+        && isValidExamCode(examCode)
+        && existing().teacherId == request.auth.uid;
+
+      // Subcollection: /exams/{examCode}/sessions/{sessionId}
+      match /sessions/{sessionId} {
+        allow get: if isSignedIn()
+          && isValidExamCode(examCode)
+          && isValidId(sessionId)
+          && (sessionId == request.auth.uid || isExamTeacher(examCode));
+
+        allow list: if isSignedIn()
+          && (resource.data.studentUid == request.auth.uid || resource.data.teacherId == request.auth.uid);
+
+        allow create: if isVerified()
+          && isValidExamCode(examCode)
+          && isValidId(sessionId)
+          && sessionId == request.auth.uid
+          && isValidSession(incoming())
+          && incoming().sessionId == sessionId
+          && incoming().examCode == examCode
+          && incoming().studentUid == request.auth.uid
+          && !('endedAt' in incoming())
+          && incoming().status == 'in_progress'
+          && incoming().violationCount == 0
+          && incoming().tabSwitchCount == 0
+          && incoming().fullscreenExitCount == 0
+          && incoming().screenshotAttemptCount == 0
+          && incoming().shortcutAttemptCount == 0
+          && incoming().totalAwaySeconds == 0
+          && incoming().startedAt == request.time
+          && incoming().updatedAt == request.time
+          && isParentExamActiveAndMatchingTeacher(examCode, incoming().teacherId);
+
+        allow update: if isVerified()
+          && isValidExamCode(examCode)
+          && isValidId(sessionId)
+          && isValidSession(incoming())
+          && incoming().sessionId == existing().sessionId
+          && incoming().examCode == existing().examCode
+          && incoming().teacherId == existing().teacherId
+          && incoming().studentUid == existing().studentUid
+          && incoming().studentName == existing().studentName
+          && incoming().studentCode == existing().studentCode
+          && incoming().classroom == existing().classroom
+          && incoming().startedAt == existing().startedAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action 1 (Student): Record violation while exam is in_progress (monotonic counters only)
+            (
+              sessionId == request.auth.uid
+              && existing().status == 'in_progress'
+              && incoming().status in ['in_progress', 'locked']
+              && !('endedAt' in incoming())
+              && incoming().violationCount >= existing().violationCount
+              && incoming().tabSwitchCount >= existing().tabSwitchCount
+              && incoming().fullscreenExitCount >= existing().fullscreenExitCount
+              && incoming().screenshotAttemptCount >= existing().screenshotAttemptCount
+              && incoming().shortcutAttemptCount >= existing().shortcutAttemptCount
+              && incoming().totalAwaySeconds >= existing().totalAwaySeconds
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'violationCount',
+                'tabSwitchCount',
+                'fullscreenExitCount',
+                'screenshotAttemptCount',
+                'shortcutAttemptCount',
+                'totalAwaySeconds',
+                'status',
+                'updatedAt'
+              ])
+            )
+            ||
+            // Action 2 (Student): Submit exam (terminal transition)
+            (
+              sessionId == request.auth.uid
+              && existing().status in ['in_progress', 'locked']
+              && incoming().status == 'submitted'
+              && 'endedAt' in incoming()
+              && incoming().endedAt == request.time
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'status',
+                'endedAt',
+                'updatedAt'
+              ])
+            )
+            ||
+            // Action 3 (Teacher): Unlock a locked student session
+            (
+              isExamTeacher(examCode)
+              && existing().status == 'locked'
+              && incoming().status == 'in_progress'
+              && !('endedAt' in incoming())
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'status',
+                'updatedAt'
+              ])
+            )
+            ||
+            // Action 4 (Teacher): Manually lock an in_progress session
+            (
+              isExamTeacher(examCode)
+              && existing().status == 'in_progress'
+              && incoming().status == 'locked'
+              && !('endedAt' in incoming())
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'status',
+                'updatedAt'
+              ])
+            )
+            ||
+            // Action 5 (Teacher): Terminate an active or locked session
+            (
+              isExamTeacher(examCode)
+              && existing().status in ['in_progress', 'locked']
+              && incoming().status == 'terminated'
+              && 'endedAt' in incoming()
+              && incoming().endedAt == request.time
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'status',
+                'endedAt',
+                'updatedAt'
+              ])
+            )
+          );
+
+        allow delete: if isVerified()
+          && isValidExamCode(examCode)
+          && isValidId(sessionId)
+          && isExamTeacher(examCode);
+
+        // Subcollection: /exams/{examCode}/sessions/{sessionId}/violations/{violationId}
+        match /violations/{violationId} {
+          allow get: if isSignedIn()
+            && isValidExamCode(examCode)
+            && isValidId(sessionId)
+            && isValidId(violationId)
+            && (sessionId == request.auth.uid || isExamTeacher(examCode));
+
+          allow list: if isSignedIn()
+            && isValidExamCode(examCode)
+            && isValidId(sessionId)
+            && (sessionId == request.auth.uid || isExamTeacher(examCode));
+
+          allow create: if isVerified()
+            && isValidExamCode(examCode)
+            && isValidId(sessionId)
+            && isValidId(violationId)
+            && sessionId == request.auth.uid
+            && isValidViolation(incoming())
+            && incoming().violationId == violationId
+            && incoming().examCode == examCode
+            && incoming().sessionId == sessionId
+            && incoming().studentUid == request.auth.uid
+            && incoming().createdAt == request.time
+            && sessionExistsAndOpen(examCode, sessionId);
+
+          // Append-only audit log: updates are strictly forbidden
+          allow update: if false;
+
+          allow delete: if isVerified()
+            && isValidExamCode(examCode)
+            && isValidId(sessionId)
+            && isValidId(violationId)
+            && isExamTeacher(examCode);
+        }
+      }
+    }
+  }
+}
